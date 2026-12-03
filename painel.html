@@ -627,19 +627,24 @@ setInterval(relogio, 1000);
 let somLigado = ler("som", false), ctx = null;
 function atualizaBotaoSom() {
   const s = (typeof dados !== "undefined" && dados && dados.silencio) || { inicio: 20, fim: 7 };
-  $("btn-som").textContent = !somLigado ? "🔇 Alertas desligados" : emSilencio() ? `🌙 Silêncio até ${s.fim}h` : "🔔 Alertas ligados";
-  $("btn-som").title = `Das ${s.inicio}h às ${s.fim}h nada toca (painel e celular); as notificações chegam em silêncio.`;
+  $("btn-som").textContent = !somLigado ? "🔇 Alertas desligados" : foraDoPlantao() ? "💤 Sem plantão: sem alertas"
+    : emSilencio() ? `🌙 Silêncio até ${s.fim}h` : "🔔 Alertas ligados";
+  $("btn-som").title = `Só há som e notificação com o plantão ativo (painel e celular). No plantão, das ${s.inicio}h às ${s.fim}h nada toca: as notificações chegam em silêncio.`;
   $("btn-som").classList.toggle("ativo", somLigado);
 }
 setInterval(atualizaBotaoSom, 60000);
+// sem plantão ativo, nada toca e nenhuma notificação aparece (o painel continua atualizando normalmente)
+function foraDoPlantao() {
+  return !(typeof dados !== "undefined" && dados && dados.plantao && dados.plantao.ativo);
+}
 // horário de silêncio (vem do PC; padrão 20h às 7h): nada toca, a notificação aparece muda
 function emSilencio() {
   const s = (dados && dados.silencio) || { inicio: 20, fim: 7 }, h = new Date().getHours();
   if (s.inicio === s.fim) return false;
   return s.inicio < s.fim ? h >= s.inicio && h < s.fim : h >= s.inicio || h < s.fim;
 }
-function bip(critico) {
-  if (!somLigado || emSilencio()) return;
+function bip(critico, forcar) {
+  if (!somLigado || emSilencio() || (foraDoPlantao() && !forcar)) return;
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     const notas = critico ? [880, 660, 880, 660, 880] : [740, 990];
@@ -655,6 +660,7 @@ function bip(critico) {
 // notificação do sistema que some sozinha (no Linux/KDE, "exige interação" deixava o balão preso na tela);
 // ela continua no histórico de notificações do sistema, e clicar nela traz o painel para a frente
 function mostrarNotificacao(titulo, opcoes) {
+  if (foraDoPlantao()) return;
   try {
     const n = new Notification(titulo, Object.assign({ requireInteraction: false, icon: "icone-192.png" }, opcoes));
     n.onclick = () => { window.focus(); n.close(); };
@@ -1205,9 +1211,12 @@ document.addEventListener("click", async ev => {
 $("btn-teste").addEventListener("click", async () => {
   const r = await post("/api/teste-alerta");
   if (r && r.ok) {
-    bip(true);
+    bip(true, true);
     const s = (dados && dados.silencio) || { inicio: 20, fim: 7 };
-    alert(emSilencio()
+    alert(foraDoPlantao()
+      ? "Alarme de teste disparado. O celular toca em até 1 minuto (o teste toca mesmo sem plantão).\n" +
+        "Atenção: sem plantão ativo, as ocorrências de verdade não tocam nem notificam, nem aqui nem no celular."
+      : emSilencio()
       ? `Alarme de teste disparado, mas agora é horário de silêncio (${s.inicio}h às ${s.fim}h): a notificação chega no celular em até 1 minuto, sem som.`
       : "Alarme de teste disparado. O celular com o app deve tocar o alarme industrial em até 1 minuto.\n" +
         (somLigado ? "Aqui no painel o alarme já tocou." : "Aqui no painel os alertas estão desligados (botão 🔇)."));

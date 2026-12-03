@@ -48,6 +48,7 @@ Nada do usuário vai para o GitHub: configuração, senha do celular e históric
 2. Baixe o app: **https://github.com/mattdavii/centro-operacoes/releases/latest/download/CentroOperacoes.apk** (permita "instalar apps desta fonte").
 3. No PC, em **📱 Conectar celular**, aponte a câmera para o QR e toque em **CONECTAR ESTE CELULAR**.
 4. Permita as notificações e "não otimizar bateria", e use **🔔 Testar alarme** no PC para conferir.
+   Alertas e notificações (no PC e no celular) só chegam com o **plantão ativo**; fora dele o painel segue atualizando, em silêncio.
 
 ## Atualizações
 

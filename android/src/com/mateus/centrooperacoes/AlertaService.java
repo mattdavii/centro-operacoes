@@ -34,7 +34,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /** Fica rodando em segundo plano: consulta o PC (pelo Tailscale) a cada minuto e avisa no celular quando
- *  aparece ocorrência crítica ou alguém te marca. Durante o plantão, crítica sem "ciente" volta a tocar a cada 5 min. */
+ *  aparece ocorrência crítica ou alguém te marca, só com o plantão ativo (fora dele nada chega, salvo o teste do
+ *  alarme). Durante o plantão, crítica sem "ciente" volta a tocar a cada 5 min. */
 public class AlertaService extends Service {
     private static final String CANAL_MONITOR = "monitor";
     private static final String CANAL_CRITICO = "critico_v2";  // v2: toque "alarme industrial" do próprio app
@@ -206,7 +207,8 @@ public class AlertaService extends Service {
             atuais.add(k);
             if (!vistos.contains(k) && !primeira) {
                 notificar(nm, k.hashCode(), critica ? CANAL_CRITICO : CANAL_AVISO,
-                        (critica ? "🚨 " : "⚠️ ") + o.optString("usina"), o.optString("texto"));
+                        (critica ? "🚨 " : "⚠️ ") + o.optString("usina"), o.optString("texto"),
+                        o.optString("chave").startsWith("teste|"));  // o teste do alarme toca mesmo sem plantão
                 if (critica) ultimoReforco = System.currentTimeMillis();
             }
         }
@@ -362,6 +364,12 @@ public class AlertaService extends Service {
     }
 
     private void notificar(NotificationManager nm, int id, String canal, String titulo, String texto) {
+        notificar(nm, id, canal, titulo, texto, false);
+    }
+
+    /** Sem plantão ativo, nada chega (ocorrência, marcação, PC ou WhatsApp fora); só o teste do alarme passa. */
+    private void notificar(NotificationManager nm, int id, String canal, String titulo, String texto, boolean forcar) {
+        if (!plantaoAtivo && !forcar) return;
         if (emSilencio()) {
             titulo = "🔕 " + titulo;
             canal = CANAL_SILENCIO;
